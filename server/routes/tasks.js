@@ -11,8 +11,7 @@ console.log("🔥 TASK ROUTES LOADED");
 // =====================
 router.post("/", verifyToken, (req, res) => {
   const { title, description, priority, due_date } = req.body;
-
-  const userId = req.user.id; // from JWT
+  const userId = req.user.id;
 
   if (!title) {
     return res.status(400).json("Title is required");
@@ -25,8 +24,8 @@ router.post("/", verifyToken, (req, res) => {
 
   db.query(
     sql,
-    [title, description, priority || "medium", due_date || null, userId],
-    (err, result) => {
+    [title, description || "", priority || "medium", due_date || null, userId],
+    (err) => {
       if (err) return res.status(500).json(err);
       res.json("Task created successfully");
     }
@@ -38,13 +37,18 @@ router.post("/", verifyToken, (req, res) => {
 // 📥 GET TASKS
 // =====================
 router.get("/", verifyToken, (req, res) => {
-  const user_id = req.user.id;
+  const userId = req.user.id;
 
-  db.query("SELECT * FROM tasks WHERE user_id = ?", [user_id], (err, result) => {
-    if (err) return res.status(500).json(err);
-    res.json(result);
-  });
+  db.query(
+    "SELECT * FROM tasks WHERE user_id = ? ORDER BY created_at DESC",
+    [userId],
+    (err, result) => {
+      if (err) return res.status(500).json(err);
+      res.json(result);
+    }
+  );
 });
+
 
 // =====================
 // ✏️ UPDATE TASK
@@ -52,25 +56,36 @@ router.get("/", verifyToken, (req, res) => {
 router.put("/:id", verifyToken, (req, res) => {
   const taskId = req.params.id;
   const { title, description, status } = req.body;
+  const userId = req.user.id;
 
-  const sql = "UPDATE tasks SET title=?, description=?, status=? WHERE id=?";
+  const sql = `
+    UPDATE tasks 
+    SET title=?, description=?, status=? 
+    WHERE id=? AND user_id=?
+  `;
 
-  db.query(sql, [title, description, status, taskId], (err, result) => {
+  db.query(sql, [title, description, status, taskId, userId], (err) => {
     if (err) return res.status(500).json(err);
     res.json("Task updated successfully");
   });
 });
+
 
 // =====================
 // ❌ DELETE TASK
 // =====================
 router.delete("/:id", verifyToken, (req, res) => {
   const taskId = req.params.id;
+  const userId = req.user.id;
 
-  db.query("DELETE FROM tasks WHERE id = ?", [taskId], (err, result) => {
-    if (err) return res.status(500).json(err);
-    res.json("Task deleted successfully");
-  });
+  db.query(
+    "DELETE FROM tasks WHERE id = ? AND user_id = ?",
+    [taskId, userId],
+    (err) => {
+      if (err) return res.status(500).json(err);
+      res.json("Task deleted successfully");
+    }
+  );
 });
 
 module.exports = router;

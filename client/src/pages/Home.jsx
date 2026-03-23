@@ -26,7 +26,7 @@ export default function Home() {
             transition={{ duration: 0.8 }}
           >
             <Typography variant="h2" fontWeight="bold">
-              Digi Task Manager 
+              Digify Task Manager 
             </Typography>
           </motion.div>
 

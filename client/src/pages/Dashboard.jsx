@@ -1,44 +1,53 @@
-import { useEffect, useState } from "react";
-import API from "../api/api";
 import {
-  Box,
   Container,
   Typography,
   TextField,
   Button,
   Card,
   CardContent,
-  IconButton,
   Stack,
-  Chip,
   MenuItem,
+  Chip,
+  CircularProgress,
+  InputAdornment,
 } from "@mui/material";
-import DeleteIcon from "@mui/icons-material/Delete";
-import LogoutIcon from "@mui/icons-material/Logout";
-import { motion } from "framer-motion";
+
+import CalendarMonthIcon from "@mui/icons-material/CalendarMonth";
+import { useEffect, useState } from "react";
+import API from "../api";
+import { toast } from "react-toastify";
 
 export default function Dashboard() {
   const [tasks, setTasks] = useState([]);
   const [title, setTitle] = useState("");
   const [priority, setPriority] = useState("medium");
   const [dueDate, setDueDate] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState("all");
-
-  // 🔹 Fetch tasks
+  // =====================
+  // FETCH TASKS
+  // =====================
   const fetchTasks = async () => {
     try {
+      setLoading(true);
       const res = await API.get("/tasks");
       setTasks(res.data);
     } catch (err) {
-      console.error(err);
+      toast.error("Failed to fetch tasks");
+    } finally {
+      setLoading(false);
     }
   };
 
-  // 🔹 Create task
+  useEffect(() => {
+    fetchTasks();
+  }, []);
+
+  // =====================
+  // CREATE TASK
+  // =====================
   const createTask = async () => {
-    if (!title) return;
+    if (!title) return toast.error("Title required");
 
     try {
       await API.post("/tasks", {
@@ -47,206 +56,216 @@ export default function Dashboard() {
         due_date: dueDate,
       });
 
+      toast.success("Task added");
+
       setTitle("");
       setPriority("medium");
       setDueDate("");
+
       fetchTasks();
     } catch (err) {
-      console.error(err);
+      toast.error("Failed to create task");
     }
   };
 
-  // 🔹 Delete task
+  // =====================
+  // DELETE TASK
+  // =====================
   const deleteTask = async (id) => {
-    await API.delete(`/tasks/${id}`);
-    fetchTasks();
+    try {
+      await API.delete(`/tasks/${id}`);
+      toast.success("Task deleted");
+      fetchTasks();
+    } catch {
+      toast.error("Delete failed");
+    }
   };
 
-  // 🔹 Toggle task status
+  // =====================
+  // UPDATE TASK STATUS
+  // =====================
   const updateTask = async (task) => {
-    await API.put(`/tasks/${task.id}`, {
-      ...task,
-      status: task.status === "pending" ? "completed" : "pending",
-    });
-    fetchTasks();
+    try {
+      await API.put(`/tasks/${task.id}`, {
+        ...task,
+        status: task.status === "pending" ? "completed" : "pending",
+      });
+
+      fetchTasks();
+    } catch {
+      toast.error("Update failed");
+    }
   };
 
-  // 🔹 Logout
+  // =====================
+  // LOGOUT
+  // =====================
   const handleLogout = () => {
     localStorage.removeItem("token");
     window.location.href = "/";
   };
 
-  // 🔹 Stats
-  const total = tasks.length;
-  const completed = tasks.filter((t) => t.status === "completed").length;
-  const pending = tasks.filter((t) => t.status === "pending").length;
-  const highPriority = tasks.filter((t) => t.priority === "high").length;
+  // =====================
+  // PRIORITY COLORS
+  // =====================
+  const getPriorityColor = (priority) => {
+    if (priority === "high") return "error";
+    if (priority === "medium") return "warning";
+    return "success";
+  };
 
-  const overdue = tasks.filter(
-    (t) =>
-      t.due_date &&
-      new Date(t.due_date) < new Date() &&
-      t.status === "pending"
-  ).length;
-
-  // 🔹 Filter + Search
-  const filteredTasks = tasks
-    .filter((task) =>
-      filter === "all" ? true : task.status === filter
-    )
-    .filter((task) =>
-      task.title.toLowerCase().includes(search.toLowerCase())
-    );
-
-  useEffect(() => {
-    fetchTasks();
-  }, []);
+  // =====================
+  // 🇰🇪 FORMAT DATE
+  // =====================
+  const formatDate = (date) => {
+    return new Date(date).toLocaleString("en-KE", {
+      timeZone: "Africa/Nairobi",
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  };
 
   return (
-    <Box sx={{ backgroundColor: "#fff", minHeight: "100vh", py: 4 }}>
-      <Container maxWidth="sm">
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-          
-          {/* Header */}
-          <Stack direction="row" justifyContent="space-between" alignItems="center">
-            <Typography variant="h4" fontWeight="bold">
-              Dashboard
-            </Typography>
-            <IconButton onClick={handleLogout}>
-              <LogoutIcon />
-            </IconButton>
+    <div style={{ backgroundColor: "#ffffff", minHeight: "100vh" }}>
+      <Container maxWidth="sm" sx={{ pt: 5 }}>
+
+        {/* HEADER */}
+        <Typography
+          variant="h4"
+          align="center"
+          gutterBottom
+          sx={{
+            fontWeight: "bold",
+            color: "#1a1a1a",
+            letterSpacing: 1,
+          }}
+        >
+          Digify Tasks Dashboard
+        </Typography>
+
+        <Button
+          onClick={handleLogout}
+          variant="outlined"
+          fullWidth
+          sx={{ mb: 3 }}
+        >
+          Logout
+        </Button>
+
+        {/* INPUT SECTION */}
+        <Stack spacing={2}>
+          <TextField
+            label="Task Title"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            fullWidth
+          />
+
+          <TextField
+            select
+            label="Priority"
+            value={priority}
+            onChange={(e) => setPriority(e.target.value)}
+          >
+            <MenuItem value="low">Low</MenuItem>
+            <MenuItem value="medium">Medium</MenuItem>
+            <MenuItem value="high">High</MenuItem>
+          </TextField>
+
+          {/* ✅ DATE WITH CALENDAR ICON */}
+          <TextField
+            type="date"
+            label="Due Date"
+            value={dueDate}
+            onChange={(e) => setDueDate(e.target.value)}
+            InputLabelProps={{ shrink: true }}
+            InputProps={{
+              endAdornment: (
+                <InputAdornment position="end">
+                  <CalendarMonthIcon />
+                </InputAdornment>
+              ),
+            }}
+          />
+
+          <Button variant="contained" onClick={createTask}>
+            Add Task
+          </Button>
+        </Stack>
+
+        {/* LOADING */}
+        {loading && (
+          <Stack alignItems="center" mt={3}>
+            <CircularProgress />
           </Stack>
+        )}
 
-          {/* Add Task */}
-          <Stack spacing={2} mt={4}>
-            <TextField
-              fullWidth
-              label="Task Title"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-            />
+        {/* EMPTY STATE */}
+        {!loading && tasks.length === 0 && (
+          <Typography align="center" mt={3}>
+            No tasks yet. Start by adding one 🚀
+          </Typography>
+        )}
 
-            <TextField
-              select
-              label="Priority"
-              value={priority}
-              onChange={(e) => setPriority(e.target.value)}
-            >
-              <MenuItem value="low">Low</MenuItem>
-              <MenuItem value="medium">Medium</MenuItem>
-              <MenuItem value="high">High</MenuItem>
-            </TextField>
+        {/* TASK LIST */}
+        <Stack spacing={2} mt={3}>
+          {tasks.map((task) => {
+            const isOverdue =
+              task.due_date && new Date(task.due_date) < new Date();
 
-            <TextField
-              type="date"
-              value={dueDate}
-              onChange={(e) => setDueDate(e.target.value)}
-            />
-
-            <Button variant="contained" size="large" onClick={createTask}>
-              Add Task
-            </Button>
-          </Stack>
-
-          {/* Search + Filter */}
-          <Stack spacing={2} mt={4}>
-            <TextField
-              label="Search tasks..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-
-            <TextField
-              select
-              label="Filter"
-              value={filter}
-              onChange={(e) => setFilter(e.target.value)}
-            >
-              <MenuItem value="all">All</MenuItem>
-              <MenuItem value="pending">Pending</MenuItem>
-              <MenuItem value="completed">Completed</MenuItem>
-            </TextField>
-          </Stack>
-
-          {/* Stats */}
-          <Stack direction="row" spacing={2} mt={3} flexWrap="wrap">
-            <Chip label={`Total: ${total}`} />
-            <Chip label={`Completed: ${completed}`} color="success" />
-            <Chip label={`Pending: ${pending}`} color="warning" />
-            <Chip label={`High Priority: ${highPriority}`} color="error" />
-            <Chip label={`Overdue: ${overdue}`} color="secondary" />
-          </Stack>
-
-          {/* Task List */}
-          <Stack spacing={2} mt={4}>
-            {filteredTasks.map((task) => (
-              <Card
-                key={task.id}
-                sx={{
-                  borderRadius: 3,
-                  transition: "0.3s",
-                  border:
-                    task.due_date &&
-                    new Date(task.due_date) < new Date() &&
-                    task.status === "pending"
-                      ? "2px solid red"
-                      : "none",
-                  "&:hover": { transform: "scale(1.02)" },
-                }}
-              >
+            return (
+              <Card key={task.id} sx={{ borderRadius: 3 }}>
                 <CardContent>
-                  <Stack direction="row" justifyContent="space-between">
-                    
-                    <div>
-                      <Typography variant="h6">{task.title}</Typography>
+                  <Typography
+                    variant="h6"
+                    sx={{
+                      fontWeight: "bold",
+                      textDecoration:
+                        task.status === "completed"
+                          ? "line-through"
+                          : "none",
+                    }}
+                  >
+                    {task.title}
+                  </Typography>
 
-                      {/* Status */}
+                  <Stack direction="row" spacing={1} mt={1} flexWrap="wrap">
+                    <Chip
+                      label={task.priority}
+                      color={getPriorityColor(task.priority)}
+                    />
+
+                    <Chip
+                      label={task.status}
+                      onClick={() => updateTask(task)}
+                      sx={{ cursor: "pointer" }}
+                    />
+
+                    {task.due_date && (
                       <Chip
-                        label={task.status}
-                        onClick={() => updateTask(task)}
-                        color={
-                          task.status === "completed"
-                            ? "success"
-                            : "warning"
-                        }
-                        sx={{ mt: 1, cursor: "pointer" }}
+                        label={formatDate(task.due_date)}
+                        color={isOverdue ? "error" : "default"}
                       />
-
-                      {/* Priority */}
-                      <Chip
-                        label={task.priority}
-                        size="small"
-                        sx={{ mt: 1 }}
-                        color={
-                          task.priority === "high"
-                            ? "error"
-                            : task.priority === "medium"
-                            ? "warning"
-                            : "default"
-                        }
-                      />
-
-                      {/* Due Date */}
-                      {task.due_date && (
-                        <Typography variant="body2" mt={1}>
-                          Due: {task.due_date}
-                        </Typography>
-                      )}
-                    </div>
-
-                    <IconButton onClick={() => deleteTask(task.id)}>
-                      <DeleteIcon />
-                    </IconButton>
-
+                    )}
                   </Stack>
+
+                  <Button
+                    color="error"
+                    onClick={() => deleteTask(task.id)}
+                    sx={{ mt: 1 }}
+                  >
+                    Delete
+                  </Button>
                 </CardContent>
               </Card>
-            ))}
-          </Stack>
+            );
+          })}
+        </Stack>
 
-        </motion.div>
       </Container>
-    </Box>
+    </div>
   );
 }
