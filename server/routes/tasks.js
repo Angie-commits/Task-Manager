@@ -10,19 +10,27 @@ console.log("🔥 TASK ROUTES LOADED");
 // ➕ CREATE TASK
 // =====================
 router.post("/", verifyToken, (req, res) => {
-  const { title, description } = req.body;
-  const user_id = req.user.id; // ✅ from token
+  const { title, description, priority, due_date } = req.body;
+
+  const userId = req.user.id; // from JWT
 
   if (!title) {
     return res.status(400).json("Title is required");
   }
 
-  const sql = "INSERT INTO tasks (title, description, user_id) VALUES (?, ?, ?)";
+  const sql = `
+    INSERT INTO tasks (title, description, priority, due_date, user_id)
+    VALUES (?, ?, ?, ?, ?)
+  `;
 
-  db.query(sql, [title, description, user_id], (err, result) => {
-    if (err) return res.status(500).json(err);
-    res.json("Task created successfully");
-  });
+  db.query(
+    sql,
+    [title, description, priority || "medium", due_date || null, userId],
+    (err, result) => {
+      if (err) return res.status(500).json(err);
+      res.json("Task created successfully");
+    }
+  );
 });
 
 
